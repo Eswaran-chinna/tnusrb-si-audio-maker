@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TNUSRB SI Audio Maker</title>
+  <style>
+    :root { font-family: system-ui, Arial, sans-serif; color: #172033; background: #f4f6fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px 14px; }
+    main { max-width: 760px; margin: auto; background: white; padding: 24px; border-radius: 18px; box-shadow: 0 8px 28px #1b2b4a12; }
+    h1 { margin: 0 0 8px; font-size: 1.65rem; }
+    p { color: #536078; line-height: 1.5; }
+    label { display:block; font-weight: 650; margin: 18px 0 7px; }
+    textarea, select { width:100%; border:1px solid #cbd3e1; border-radius:10px; padding:12px; font:inherit; background:#fff; }
+    textarea { min-height: 230px; resize: vertical; }
+    button { margin-top:18px; border:0; border-radius:10px; padding:13px 18px; font:inherit; font-weight:700; color:white; background:#2457c5; cursor:pointer; width:100%; }
+    button:disabled { opacity:.6; cursor:wait; }
+    .hint { font-size:.9rem; }
+    #status { margin-top:14px; min-height:1.5em; }
+    .note { background:#f0f4ff; border-radius:10px; padding:12px; font-size:.9rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>TNUSRB SI Audio Maker</h1>
+  <p>Paste your study notes or questions and create an MP3 for revision.</p>
+  <div class="note">Tip: For clearer audio, paste a few paragraphs at a time. Very long text may take longer to process.</div>
+  <label for="text">Study text</label>
+  <textarea id="text" maxlength="45000" placeholder="Paste your TNUSRB SI questions, answers or study notes here..."></textarea>
+  <label for="language">Audio language</label>
+  <select id="language">
+    <option value="ta">Tamil</option>
+    <option value="en">English</option>
+  </select>
+  <button id="make">Generate MP3</button>
+  <div id="status" role="status" aria-live="polite"></div>
+  <p class="hint">Audio is generated using an online text-to-speech service. An internet connection is required.</p>
+</main>
+<script>
+const button = document.getElementById('make');
+const statusBox = document.getElementById('status');
+button.addEventListener('click', async () => {
+  const text = document.getElementById('text').value.trim();
+  const language = document.getElementById('language').value;
+  if (!text) { statusBox.textContent = 'Please paste some text first.'; return; }
+  button.disabled = true;
+  statusBox.textContent = 'Generating your MP3. Please wait...';
+  try {
+    const response = await fetch('/generate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text, language})
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || 'Could not generate audio.');
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'tnusrb-si-revision.mp3';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    statusBox.textContent = 'MP3 generated and download started.';
+  } catch (error) {
+    statusBox.textContent = error.message + ' Please try again with a shorter text.';
+  } finally {
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
